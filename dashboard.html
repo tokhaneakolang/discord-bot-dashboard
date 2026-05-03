@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Admin Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a0c14 0%, #1a1f2e 100%);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            color: #fff;
+            min-height: 100vh;
+        }
+        .login-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+        .login-card {
+            background: rgba(30, 34, 55, 0.95);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid #5865f2;
+        }
+        .login-card h1 { text-align: center; margin-bottom: 1rem; }
+        .login-card input {
+            width: 100%;
+            padding: 0.8rem;
+            margin: 0.5rem 0;
+            background: #0f111f;
+            border: 1px solid #2d3348;
+            border-radius: 0.8rem;
+            color: white;
+        }
+        .login-card button {
+            width: 100%;
+            padding: 0.8rem;
+            margin-top: 1rem;
+            background: #5865f2;
+            border: none;
+            border-radius: 0.8rem;
+            color: white;
+            cursor: pointer;
+        }
+        .dashboard { display: none; padding: 2rem; max-width: 1200px; margin: 0 auto; }
+        .header {
+            background: rgba(30, 34, 55, 0.8);
+            padding: 1rem 2rem;
+            border-radius: 1rem;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: rgba(30, 34, 55, 0.8);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            text-align: center;
+        }
+        .stat-number { font-size: 2.5rem; font-weight: bold; color: #5865f2; }
+        .section {
+            background: rgba(30, 34, 55, 0.8);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .section h2 { margin-bottom: 1rem; color: #5865f2; }
+        .server-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.8rem;
+            border-bottom: 1px solid #2d3348;
+        }
+        .logout-btn { background: #dc143c; padding: 0.5rem 1rem; border: none; border-radius: 0.5rem; color: white; cursor: pointer; }
+        .error-msg { color: #dc143c; text-align: center; margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <div id="loginPage" class="login-container">
+        <div class="login-card">
+            <h1>🤖 Bot Admin Panel</h1>
+            <p style="text-align:center; margin-bottom:1rem;">Login to manage your bot</p>
+            <input type="text" id="loginUsername" placeholder="Username">
+            <input type="password" id="loginPassword" placeholder="Password">
+            <button onclick="login()">Login</button>
+            <div id="loginError" class="error-msg"></div>
+        </div>
+    </div>
+
+    <div id="dashboard" class="dashboard">
+        <div class="header">
+            <h1>🤖 Bot Admin Dashboard</h1>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-number" id="statServers">0</div><div>Total Servers</div></div>
+            <div class="stat-card"><div class="stat-number" id="statMembers">0</div><div>Total Members</div></div>
+            <div class="stat-card"><div class="stat-number" id="statEmbeds">0</div><div>Custom Embeds</div></div>
+        </div>
+        <div class="section">
+            <h2>📡 Servers with Bot</h2>
+            <div id="serversList">Loading...</div>
+        </div>
+        <div class="section">
+            <h2>📖 Commands</h2>
+            <p><code>/setup</code> - Setup custom embed</p>
+            <p><code>/embed</code> - Show embed</p>
+            <p><code>/verify</code> - Verify user</p>
+            <p><code>/admin</code> - View members</p>
+            <p><code>/status</code> - Check bot</p>
+        </div>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            const response = await fetch('/api/check-auth');
+            const data = await response.json();
+            if (data.isAdmin) {
+                document.getElementById('loginPage').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+                loadData();
+            } else {
+                document.getElementById('loginPage').style.display = 'flex';
+                document.getElementById('dashboard').style.display = 'none';
+            }
+        }
+
+        async function login() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    checkAuth();
+                } else {
+                    document.getElementById('loginError').innerHTML = 'Invalid credentials';
+                }
+            } catch(e) {
+                document.getElementById('loginError').innerHTML = 'Login failed';
+            }
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            checkAuth();
+        }
+
+        async function loadData() {
+            try {
+                const stats = await (await fetch('/api/stats')).json();
+                document.getElementById('statServers').innerText = stats.totalServers || 0;
+                document.getElementById('statMembers').innerText = stats.totalMembers || 0;
+                
+                const serversHtml = stats.servers?.map(s => `<div class="server-item"><span>📁 ${s.name}</span><span>👥 ${s.memberCount}</span></div>`).join('') || '<p>No servers</p>';
+                document.getElementById('serversList').innerHTML = serversHtml;
+                
+                const embeds = await (await fetch('/api/embeds')).json();
+                document.getElementById('statEmbeds').innerText = embeds.length;
+            } catch(e) {
+                console.error(e);
+            }
+        }
+
+        checkAuth();
+        setInterval(() => { if(document.getElementById('dashboard').style.display === 'block') loadData(); }, 30000);
+    </script>
+</body>
+</html>
